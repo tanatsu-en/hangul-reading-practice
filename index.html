@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ハングル読み練習</title>
+<style>
+  :root{
+    --bg:#0f1420; --card:#1a2133; --card2:#232c44; --text:#eef1f8; --muted:#9aa6c0;
+    --accent:#7aa2ff; --good:#3ecf8e; --bad:#ff6b81; --border:#2e3a58;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  body{margin:0; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; align-items:center}
+  header{width:100%; max-width:640px; padding:20px 16px 4px}
+  h1{font-size:20px; margin:0 0 4px}
+  .sub{color:var(--muted); font-size:13px}
+  main{width:100%; max-width:640px; padding:12px 16px 32px; flex:1}
+  .stats{display:flex; gap:8px; margin:12px 0}
+  .stat{flex:1; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:8px 10px; text-align:center}
+  .stat b{display:block; font-size:18px}
+  .stat span{font-size:11px; color:var(--muted)}
+  .modes{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap}
+  .mode{flex:1; min-width:100px; padding:10px 6px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card); color:var(--text); font-size:14px; cursor:pointer}
+  .mode.active{background:var(--accent); color:#0b1020; font-weight:700; border-color:var(--accent)}
+  .quiz{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px 18px; text-align:center}
+  .q-label{color:var(--muted); font-size:12px; letter-spacing:.1em}
+  .q-main{font-size:64px; font-weight:700; margin:10px 0 2px; line-height:1.2}
+  .q-meaning{color:var(--muted); font-size:14px; min-height:20px}
+  .choices{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px}
+  .choice{padding:14px 8px; font-size:18px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); cursor:pointer}
+  .choice:hover{border-color:var(--accent)}
+  .choice.correct{background:var(--good); color:#06251a; font-weight:700; border-color:var(--good)}
+  .choice.wrong{background:var(--bad); color:#2b060d; font-weight:700; border-color:var(--bad)}
+  .choice:disabled{cursor:default; opacity:.92}
+  .feedback{min-height:26px; margin-top:14px; font-size:15px}
+  .next{margin-top:6px; padding:12px 28px; font-size:16px; border:none; border-radius:12px;
+    background:var(--accent); color:#0b1020; font-weight:700; cursor:pointer; display:none}
+  footer{color:var(--muted); font-size:12px; padding:0 16px 20px; text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>🇰🇷 ハングル読み練習</h1>
+  <div class="sub">出てきたハングルの読みを4択で当てるドリル。間違えた問題はあとでもう一度出ます。</div>
+</header>
+<main>
+  <div class="stats">
+    <div class="stat"><b id="st-total">0</b><span>解いた数</span></div>
+    <div class="stat"><b id="st-correct">0</b><span>正解</span></div>
+    <div class="stat"><b id="st-streak">0</b><span>連続正解</span></div>
+    <div class="stat"><b id="st-rate">–</b><span>正答率</span></div>
+  </div>
+  <div class="modes">
+    <button class="mode active" data-mode="syllable">基本音節</button>
+    <button class="mode" data-mode="batchim">パッチム</button>
+    <button class="mode" data-mode="word">単語</button>
+  </div>
+  <div class="quiz">
+    <div class="q-label" id="q-label">この音節の読みは？</div>
+    <div class="q-main" id="q-main">가</div>
+    <div class="q-meaning" id="q-meaning"></div>
+    <div class="choices" id="choices"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="next" id="next">次の問題 →</button>
+  </div>
+</main>
+<footer>雪乃と作った学習用アプリ / ハングル読みドリル</footer>
+
+<script>
+// ===== ハングル合成（Unicode式） =====
+const INITIALS = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+const MEDIALS  = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅛ","ㅜ","ㅠ","ㅡ","ㅢ","ㅣ"];
+// 学習用ローマ字（ㅐ/ㅒ/ㅖは出題範囲から外し、紛らわしさを避ける）
+const MEDIALS_USED = ["ㅏ","ㅑ","ㅓ","ㅕ","ㅗ","ㅛ","ㅜ","ㅠ","ㅡ","ㅣ"];
+const FINALS = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+function compose(ini, med, fin){
+  const i = INITIALS.indexOf(ini), m = MEDIALS.indexOf(med), f = FINALS.indexOf(fin);
+  return String.fromCharCode(0xAC00 + (i*21 + m)*28 + f);
+}
+// 子音の読み（母音ㅏと組んだときの代表読み）
+const CONS_ROMA = {"ㄱ":"g/k","ㄴ":"n","ㄷ":"d/t","ㄹ":"r/l","ㅁ":"m","ㅂ":"b/p","ㅅ":"s","ㅇ":"(なし)/ng","ㅈ":"j","ㅊ":"ch","ㅋ":"k","ㅌ":"t","ㅍ":"p","ㅎ":"h","ㄲ":"kk","ㄸ":"tt","ㅃ":"pp","ㅆ":"ss","ㅉ":"jj"};
+const VOWEL_ROMA = {"ㅏ":"a","ㅑ":"ya","ㅓ":"eo","ㅕ":"yeo","ㅗ":"o","ㅛ":"yo","ㅜ":"u","ㅠ":"yu","ㅡ":"eu","ㅣ":"i"};
+// 音節の読みを作る（学習用の簡易ローマ字）
+function syllableRoma(ini, med){
+  const v = VOWEL_ROMA[med];
+  if(ini === "ㅇ") return v;
+  const head = {"ㄱ":"g","ㄲ":"kk","ㄴ":"n","ㄷ":"d","ㄸ":"tt","ㄹ":"r","ㅁ":"m","ㅂ":"b","ㅃ":"pp","ㅅ":"s","ㅆ":"ss","ㅈ":"j","ㅉ":"jj","ㅊ":"ch","ㅋ":"k","ㅌ":"t","ㅍ":"p","ㅎ":"h"}[ini];
+  return head + v;
+}
+
+// ===== 出題プール =====
+const BASIC_CONS = ["ㄱ","ㄴ","ㄷ","ㄹ","ㅁ","ㅂ","ㅅ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+function buildSyllables(){
+  const pool = [];
+  for(const c of BASIC_CONS) for(const v of MEDIALS_USED){
+    pool.push({q: compose(c, v, ""), a: syllableRoma(c, v), label:"この音節の読みは？"});
+  }
+  return pool;
+}
+// パッチム：代表例を固定で用意（読みはパッチムの音価で）
+const BATCHIM = [
+  {q:"한국", a:"hanguk", sub:"韓国", wrongs:["hankuk","hangul","han-guk"]},
+  {q:"책", a:"chaek", sub:"本", wrongs:["chaeg","chak","chek"]},
+  {q:"밥", a:"bap", sub:"ご飯", wrongs:["bab","pam","bam"]},
+  {q:"물", a:"mul", sub:"水", wrongs:["mur","mun","bul"]},
+  {q:"집", a:"jip", sub:"家", wrongs:["jib","jim","chip"]},
+  {q:"옷", a:"ot", sub:"服", wrongs:["os","on","ok"]},
+  {q:"꽃", a:"kkot", sub:"花", wrongs:["kkos","kkoch","kkod"]},
+  {q:"밤", a:"bam", sub:"夜", wrongs:["bap","ban","pam"]},
+  {q:"문", a:"mun", sub:"ドア・門", wrongs:["mul","mum","bun"]},
+  {q:"산", a:"san", sub:"山", wrongs:["sal","sam","sang"]},
+  {q:"강", a:"gang", sub:"川", wrongs:["gan","gam","kang"]},
+  {q:"방", a:"bang", sub:"部屋", wrongs:["ban","bam","pang"]},
+  {q:"돈", a:"don", sub:"お金", wrongs:["dol","dom","ton"]},
+  {q:"눈", a:"nun", sub:"目・雪", wrongs:["nul","num","nun "]},
+  {q:"손", a:"son", sub:"手", wrongs:["sol","som","sun"]},
+  {q:"발", a:"bal", sub:"足", wrongs:["bar","bam","pal"]},
+  {q:"달", a:"dal", sub:"月", wrongs:["dar","dam","tal"]},
+  {q:"별", a:"byeol", sub:"星", wrongs:["byeor","byeom","pyeol"]},
+  {q:"길", a:"gil", sub:"道", wrongs:["gir","gim","kil"]},
+  {q:"김밥", a:"gimbap", sub:"キンパ", wrongs:["gimbab","kimbap","gimpap"]}
+].map(x => ({q:x.q, a:x.a, sub:x.sub, fixedWrongs:x.wrongs, label:"この単語の読みは？"}));
+// 単語（基本音節中心）
+const WORDS = [
+  {q:"사과", a:"sagwa", sub:"りんご", wrongs:["sakwa","sagwa "]},
+  {q:"학교", a:"hakgyo", sub:"学校", wrongs:["hakkyo","haggyo","hakgyo "]},
+  {q:"친구", a:"chingu", sub:"友達", wrongs:["chinku","chingoo","jingu"]},
+  {q:"가족", a:"gajok", sub:"家族", wrongs:["kajok","gajuk","gajok "]},
+  {q:"시간", a:"sigan", sub:"時間", wrongs:["sikan","shigan","sigan "]},
+  {q:"오늘", a:"oneul", sub:"今日", wrongs:["oneur","onul","oneul "]},
+  {q:"내일", a:"naeil", sub:"明日", wrongs:["naeir","neil","naeil "]},
+  {q:"어제", a:"eoje", sub:"昨日", wrongs:["eojae","oje","eoje "]},
+  {q:"사람", a:"saram", sub:"人", wrongs:["salam","sarang","saram "]},
+  {q:"사랑", a:"sarang", sub:"愛", wrongs:["saram","salang","sarang "]},
+  {q:"고양이", a:"goyangi", sub:"猫", wrongs:["goyangee","koyangi","goyangi "]},
+  {q:"강아지", a:"gangaji", sub:"子犬", wrongs:["gangaji ","kangaji","gangajee"]},
+  {q:"우유", a:"uyu", sub:"牛乳", wrongs:["uyu ","ooyu","wooyu"]},
+  {q:"커피", a:"keopi", sub:"コーヒー", wrongs:["keopee","kopi","keopi "]},
+  {q:"바다", a:"bada", sub:"海", wrongs:["pada","bada ","vada"]},
+  {q:"하늘", a:"haneul", sub:"空", wrongs:["haneur","hanul","haneul "]},
+  {q:"비", a:"bi", sub:"雨", wrongs:["pi","bee","bi "]},
+  {q:"눈", a:"nun", sub:"雪・目", wrongs:["nun ","noon","mun"]},
+  {q:"음악", a:"eumak", sub:"音楽", wrongs:["eumag","umak","eumak "]},
+  {q:"영화", a:"yeonghwa", sub:"映画", wrongs:["yeongha","yonghwa","yeonghwa "]}
+].map(x => ({q:x.q, a:x.a, sub:x.sub, fixedWrongs:x.wrongs.map(w=>w.trim()), label:"この単語の読みは？"}));
+
+const POOLS = { syllable: buildSyllables(), batchim: BATCHIM, word: WORDS };
+
+// ===== 状態 =====
+let mode = "syllable";
+let queue = [];
+let current = null;
+let stats = { total:0, correct:0, streak:0 };
+let retry = []; // 間違えた問題（後で再出題）
+
+function shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function refill(){ queue = shuffle(POOLS[mode]); }
+function pickWrongs(item){
+  if(item.fixedWrongs) return shuffle(item.fixedWrongs).slice(0,3);
+  const all = POOLS[mode].map(p=>p.a).filter(a=>a!==item.a);
+  return shuffle(all).slice(0,3);
+}
+function next(){
+  if(retry.length && Math.random() < 0.4){ current = retry.shift(); }
+  else { if(!queue.length) refill(); current = queue.pop(); }
+  render();
+}
+function render(){
+  document.getElementById("q-label").textContent = current.label;
+  document.getElementById("q-main").textContent = current.q;
+  document.getElementById("q-meaning").textContent = current.sub ? "意味：" + current.sub : "";
+  document.getElementById("feedback").textContent = "";
+  document.getElementById("next").style.display = "none";
+  const box = document.getElementById("choices");
+  box.innerHTML = "";
+  const opts = shuffle([current.a, ...pickWrongs(current)]);
+  for(const opt of opts){
+    const b = document.createElement("button");
+    b.className = "choice"; b.textContent = opt;
+    b.onclick = () => answer(b, opt);
+    box.appendChild(b);
+  }
+}
+function answer(btn, opt){
+  const buttons = document.querySelectorAll(".choice");
+  buttons.forEach(b => { b.disabled = true; if(b.textContent === current.a) b.classList.add("correct"); });
+  stats.total++;
+  if(opt === current.a){
+    stats.correct++; stats.streak++;
+    document.getElementById("feedback").textContent = "⭕ 正解！";
+  } else {
+    btn.classList.add("wrong"); stats.streak = 0;
+    document.getElementById("feedback").textContent = "❌ 正解は「" + current.a + "」。あとでもう一度出します。";
+    retry.push(current);
+  }
+  document.getElementById("st-total").textContent = stats.total;
+  document.getElementById("st-correct").textContent = stats.correct;
+  document.getElementById("st-streak").textContent = stats.streak;
+  document.getElementById("st-rate").textContent = stats.total ? Math.round(stats.correct/stats.total*100) + "%" : "–";
+  document.getElementById("next").style.display = "inline-block";
+}
+document.getElementById("next").onclick = next;
+document.querySelectorAll(".mode").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll(".mode").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    mode = b.dataset.mode; retry = []; refill(); next();
+  };
+});
+refill(); next();
+</script>
+</body>
+</html>
