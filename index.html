@@ -21,7 +21,7 @@
   .stat b{display:block; font-size:18px}
   .stat span{font-size:11px; color:var(--muted)}
   .modes{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap}
-  .mode{flex:1; min-width:62px; padding:10px 4px; border-radius:12px; border:1px solid var(--border);
+  .mode{flex:1; min-width:52px; padding:10px 2px; border-radius:12px; border:1px solid var(--border);
     background:var(--card); color:var(--text); font-size:14px; cursor:pointer}
   .mode.active{background:var(--accent); color:#0b1020; font-weight:700; border-color:var(--accent)}
   .quiz{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px 18px; text-align:center}
@@ -64,6 +64,19 @@
   .word-chip:hover{border-color:var(--accent)}
   .cell.playing,.word-chip.playing{background:var(--accent); border-color:var(--accent); color:#0b1020}
   .cell.playing .roma,.word-chip.playing .r,.word-chip.playing .m{color:#0b1020}
+  /* ===== フレーズモード ===== */
+  .phrases{display:none}
+  .phrases h2{font-size:16px; margin:18px 0 4px}
+  .phrases .hint{color:var(--muted); font-size:12px; margin:0 0 10px}
+  .phrase-list{display:flex; flex-direction:column; gap:8px}
+  .phrase-row{padding:12px 14px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card); color:var(--text); cursor:pointer; text-align:left; font-family:inherit}
+  .phrase-row .p{display:block; font-size:22px; font-weight:700; line-height:1.3}
+  .phrase-row .r{color:var(--accent); font-size:13px}
+  .phrase-row .m{color:var(--muted); font-size:13px; margin-left:8px}
+  .phrase-row:hover{border-color:var(--accent)}
+  .phrase-row.playing{background:var(--accent); border-color:var(--accent); color:#0b1020}
+  .phrase-row.playing .r,.phrase-row.playing .m{color:#0b1020}
   /* ===== 翻訳モード ===== */
   .translate{display:none; background:var(--card); border:1px solid var(--border);
     border-radius:16px; padding:18px}
@@ -90,7 +103,7 @@
 <body>
 <header>
   <h1>🇰🇷 ハングル読み練習</h1>
-  <div class="sub">出てきたハングルの読みを4択で当てるドリル。間違えた問題はあとでもう一度出ます。答えたあと、雪乃の声で発音が流れます。「発音一覧」ではクイズなしで発音だけ聞いて勉強でき、「翻訳」では日本語⇔韓国語の翻訳もできます。</div>
+  <div class="sub">出てきたハングルの読みを4択で当てるドリル。間違えた問題はあとでもう一度出ます。答えたあと、雪乃の声で発音が流れます。「発音一覧」ではクイズなしで発音だけ聞いて勉強でき、「フレーズ」ではよく使う韓国語フレーズを雪乃の声で聞け、「翻訳」では日本語⇔韓国語の翻訳もできます。</div>
 </header>
 <main>
   <div class="stats" id="stats">
@@ -104,6 +117,7 @@
     <button class="mode" data-mode="batchim">パッチム</button>
     <button class="mode" data-mode="word">単語</button>
     <button class="mode" data-mode="listen">発音一覧</button>
+    <button class="mode" data-mode="phrases">フレーズ</button>
     <button class="mode" data-mode="translate">翻訳</button>
   </div>
   <div class="quiz" id="quiz">
@@ -125,6 +139,11 @@
     <h2>単語</h2>
     <p class="hint">タップで発音が流れます。</p>
     <div class="word-grid" id="listen-words"></div>
+  </div>
+  <div class="phrases" id="phrases">
+    <h2>よく使うフレーズ</h2>
+    <p class="hint">タップすると雪乃の声で発音が流れます。</p>
+    <div class="phrase-list" id="phrase-list"></div>
   </div>
   <div class="translate" id="translate">
     <div class="tr-dir">
@@ -349,6 +368,60 @@ function buildListen(){
   fillWords("listen-words", WORDS);
 }
 
+// ===== フレーズモード =====
+const PHRASES = [
+  ["안녕하세요","こんにちは"],
+  ["감사합니다","ありがとうございます"],
+  ["죄송합니다","すみません（謝罪）"],
+  ["실례합니다","すみません（呼びかけ）"],
+  ["안녕히 가세요","さようなら（去る人へ）"],
+  ["안녕히 계세요","さようなら（残る人へ）"],
+  ["만나서 반갑습니다","はじめまして"],
+  ["저는 일본 사람입니다","私は日本人です"],
+  ["한국어를 공부하고 있어요","韓国語を勉強しています"],
+  ["천천히 말해 주세요","ゆっくり話してください"],
+  ["다시 한번 말해 주세요","もう一度言ってください"],
+  ["무슨 뜻이에요?","どういう意味ですか"],
+  ["모르겠어요","わかりません"],
+  ["알겠어요","わかりました"],
+  ["이거 얼마예요?","これはいくらですか"],
+  ["이거 주세요","これをください"],
+  ["카드 돼요?","カード使えますか"],
+  ["봉투 주세요","袋をください"],
+  ["메뉴 주세요","メニューをください"],
+  ["추천해 주세요","おすすめをください"],
+  ["안 맵게 해 주세요","辛くしないでください"],
+  ["물 주세요","水をください"],
+  ["계산해 주세요","お会計をお願いします"],
+  ["맛있어요","おいしいです"],
+  ["화장실이 어디예요?","トイレはどこですか"],
+  ["역이 어디예요?","駅はどこですか"],
+  ["여기에서 멀어요?","ここから遠いですか"],
+  ["사진 찍어 주세요","写真を撮ってください"],
+  ["괜찮아요","大丈夫です"],
+  ["좋아요","いいです・好きです"],
+  ["잠깐만요","ちょっと待ってください"],
+  ["도와주세요","助けてください"],
+  ["오늘 날씨가 좋네요","今日はいい天気ですね"],
+  ["잘 먹겠습니다","いただきます"],
+  ["잘 먹었습니다","ごちそうさまでした"],
+  ["또 만나요","また会いましょう"]
+];
+let phrasesBuilt = false;
+function buildPhrases(){
+  if(phrasesBuilt) return;
+  phrasesBuilt = true;
+  const box = document.getElementById("phrase-list");
+  for(const [ko, ja] of PHRASES){
+    const btn = document.createElement("button");
+    btn.className = "phrase-row";
+    btn.innerHTML = '<span class="p">' + ko + '</span><span class="r">' + romanize(ko) +
+      '</span><span class="m">' + ja + "</span>";
+    btn.onclick = () => playQ(ko, btn);
+    box.appendChild(btn);
+  }
+}
+
 // ===== 翻訳モード =====
 // ハングル→ローマ字（音節を分解。パッチムは代表音で表記する学習用簡易表記）
 const INI_ROMA = ["g","kk","n","d","tt","r","m","b","pp","s","ss","","j","jj","ch","k","t","p","h"];
@@ -468,13 +541,17 @@ document.querySelectorAll(".mode").forEach(b => {
     if(currentAudio){ currentAudio.pause(); }
     if("speechSynthesis" in window) speechSynthesis.cancel();
     const m = b.dataset.mode;
-    document.getElementById("stats").style.display = (m === "listen" || m === "translate") ? "none" : "flex";
-    document.getElementById("quiz").style.display = (m === "listen" || m === "translate") ? "none" : "block";
+    const isQuiz = (m === "syllable" || m === "batchim" || m === "word");
+    document.getElementById("stats").style.display = isQuiz ? "flex" : "none";
+    document.getElementById("quiz").style.display = isQuiz ? "block" : "none";
     document.getElementById("listen").style.display = m === "listen" ? "block" : "none";
+    document.getElementById("phrases").style.display = m === "phrases" ? "block" : "none";
     document.getElementById("translate").style.display = m === "translate" ? "block" : "none";
     if(m === "listen"){
       buildListen();
-    } else if(m !== "translate"){
+    } else if(m === "phrases"){
+      buildPhrases();
+    } else if(isQuiz){
       mode = m; retry = []; refill(); next();
     }
   };
