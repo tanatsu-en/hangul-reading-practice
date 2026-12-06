@@ -38,13 +38,15 @@
   .feedback{min-height:26px; margin-top:14px; font-size:15px}
   .next{margin-top:6px; padding:12px 28px; font-size:16px; border:none; border-radius:12px;
     background:var(--accent); color:#0b1020; font-weight:700; cursor:pointer; display:none}
+  .replay{margin-top:6px; margin-right:8px; padding:12px 20px; font-size:16px; border:1px solid var(--border);
+    border-radius:12px; background:var(--card2); color:var(--text); cursor:pointer; display:none}
   footer{color:var(--muted); font-size:12px; padding:0 16px 20px; text-align:center}
 </style>
 </head>
 <body>
 <header>
   <h1>🇰🇷 ハングル読み練習</h1>
-  <div class="sub">出てきたハングルの読みを4択で当てるドリル。間違えた問題はあとでもう一度出ます。</div>
+  <div class="sub">出てきたハングルの読みを4択で当てるドリル。間違えた問題はあとでもう一度出ます。答えたあと、雪乃の声で発音が流れます。</div>
 </header>
 <main>
   <div class="stats">
@@ -64,15 +66,17 @@
     <div class="q-meaning" id="q-meaning"></div>
     <div class="choices" id="choices"></div>
     <div class="feedback" id="feedback"></div>
+    <button class="replay" id="replay">🔊 もう一度聞く</button>
     <button class="next" id="next">次の問題 →</button>
   </div>
 </main>
 <footer>雪乃と作った学習用アプリ / ハングル読みドリル</footer>
 
+<script src="audio-data.js"></script>
 <script>
 // ===== ハングル合成（Unicode式） =====
 const INITIALS = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
-const MEDIALS  = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅛ","ㅜ","ㅠ","ㅡ","ㅢ","ㅣ"];
+const MEDIALS  = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
 // 学習用ローマ字（ㅐ/ㅒ/ㅖは出題範囲から外し、紛らわしさを避ける）
 const MEDIALS_USED = ["ㅏ","ㅑ","ㅓ","ㅕ","ㅗ","ㅛ","ㅜ","ㅠ","ㅡ","ㅣ"];
 const FINALS = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
@@ -168,12 +172,25 @@ function next(){
   else { if(!queue.length) refill(); current = queue.pop(); }
   render();
 }
+// ===== 発音（雪乃の声） =====
+// キーは問題文字列のUnicodeコードポイント16進を"-"で連結したもの（例: 가→"ac00", 한국→"d55c-ad6d"）
+function audioKey(q){ return [...q].map(ch => ch.codePointAt(0).toString(16)).join("-"); }
+let currentAudio = null;
+function playAudio(){
+  if(!current || typeof AUDIO_DATA === "undefined") return;
+  const src = AUDIO_DATA[audioKey(current.q)];
+  if(!src) return;
+  if(currentAudio){ currentAudio.pause(); }
+  currentAudio = new Audio(src);
+  currentAudio.play().catch(() => {});
+}
 function render(){
   document.getElementById("q-label").textContent = current.label;
   document.getElementById("q-main").textContent = current.q;
   document.getElementById("q-meaning").textContent = current.sub ? "意味：" + current.sub : "";
   document.getElementById("feedback").textContent = "";
   document.getElementById("next").style.display = "none";
+  document.getElementById("replay").style.display = "none";
   const box = document.getElementById("choices");
   box.innerHTML = "";
   const opts = shuffle([current.a, ...pickWrongs(current)]);
@@ -201,8 +218,11 @@ function answer(btn, opt){
   document.getElementById("st-streak").textContent = stats.streak;
   document.getElementById("st-rate").textContent = stats.total ? Math.round(stats.correct/stats.total*100) + "%" : "–";
   document.getElementById("next").style.display = "inline-block";
+  document.getElementById("replay").style.display = "inline-block";
+  playAudio();
 }
 document.getElementById("next").onclick = next;
+document.getElementById("replay").onclick = playAudio;
 document.querySelectorAll(".mode").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll(".mode").forEach(x => x.classList.remove("active"));
