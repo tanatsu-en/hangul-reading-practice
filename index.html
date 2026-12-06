@@ -21,7 +21,7 @@
   .stat b{display:block; font-size:18px}
   .stat span{font-size:11px; color:var(--muted)}
   .modes{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap}
-  .mode{flex:1; min-width:100px; padding:10px 6px; border-radius:12px; border:1px solid var(--border);
+  .mode{flex:1; min-width:70px; padding:10px 6px; border-radius:12px; border:1px solid var(--border);
     background:var(--card); color:var(--text); font-size:14px; cursor:pointer}
   .mode.active{background:var(--accent); color:#0b1020; font-weight:700; border-color:var(--accent)}
   .quiz{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px 18px; text-align:center}
@@ -40,16 +40,40 @@
     background:var(--accent); color:#0b1020; font-weight:700; cursor:pointer; display:none}
   .replay{margin-top:6px; margin-right:8px; padding:12px 20px; font-size:16px; border:1px solid var(--border);
     border-radius:12px; background:var(--card2); color:var(--text); cursor:pointer; display:none}
+  /* ===== 発音一覧（聞くだけ勉強モード） ===== */
+  .listen{display:none}
+  .listen h2{font-size:16px; margin:18px 0 4px}
+  .listen .hint{color:var(--muted); font-size:12px; margin:0 0 10px}
+  .chart-wrap{overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--border);
+    border-radius:16px; background:var(--card); padding:10px}
+  table.chart{border-collapse:separate; border-spacing:4px; margin:0 auto}
+  table.chart th{color:var(--muted); font-size:13px; font-weight:400; padding:2px 0; min-width:52px}
+  table.chart th small{display:block; font-size:10px}
+  table.chart th.row-head{position:sticky; left:0; background:var(--card); z-index:1; min-width:44px}
+  .cell{width:52px; padding:7px 0 5px; border-radius:10px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); cursor:pointer; font-family:inherit}
+  .cell .syl{display:block; font-size:22px; font-weight:700; line-height:1.15}
+  .cell .roma{display:block; font-size:10px; color:var(--muted)}
+  .cell:hover{border-color:var(--accent)}
+  .word-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px}
+  .word-chip{padding:10px 12px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card); color:var(--text); cursor:pointer; text-align:left; font-family:inherit}
+  .word-chip .w{display:block; font-size:22px; font-weight:700; line-height:1.2}
+  .word-chip .r{color:var(--accent); font-size:13px}
+  .word-chip .m{color:var(--muted); font-size:12px; margin-left:6px}
+  .word-chip:hover{border-color:var(--accent)}
+  .cell.playing,.word-chip.playing{background:var(--accent); border-color:var(--accent); color:#0b1020}
+  .cell.playing .roma,.word-chip.playing .r,.word-chip.playing .m{color:#0b1020}
   footer{color:var(--muted); font-size:12px; padding:0 16px 20px; text-align:center}
 </style>
 </head>
 <body>
 <header>
   <h1>🇰🇷 ハングル読み練習</h1>
-  <div class="sub">出てきたハングルの読みを4択で当てるドリル。間違えた問題はあとでもう一度出ます。答えたあと、雪乃の声で発音が流れます。</div>
+  <div class="sub">出てきたハングルの読みを4択で当てるドリル。間違えた問題はあとでもう一度出ます。答えたあと、雪乃の声で発音が流れます。「発音一覧」ではクイズなしで発音だけ聞いて勉強できます。</div>
 </header>
 <main>
-  <div class="stats">
+  <div class="stats" id="stats">
     <div class="stat"><b id="st-total">0</b><span>解いた数</span></div>
     <div class="stat"><b id="st-correct">0</b><span>正解</span></div>
     <div class="stat"><b id="st-streak">0</b><span>連続正解</span></div>
@@ -59,8 +83,9 @@
     <button class="mode active" data-mode="syllable">基本音節</button>
     <button class="mode" data-mode="batchim">パッチム</button>
     <button class="mode" data-mode="word">単語</button>
+    <button class="mode" data-mode="listen">発音一覧</button>
   </div>
-  <div class="quiz">
+  <div class="quiz" id="quiz">
     <div class="q-label" id="q-label">この音節の読みは？</div>
     <div class="q-main" id="q-main">가</div>
     <div class="q-meaning" id="q-meaning"></div>
@@ -68,6 +93,17 @@
     <div class="feedback" id="feedback"></div>
     <button class="replay" id="replay">🔊 もう一度聞く</button>
     <button class="next" id="next">次の問題 →</button>
+  </div>
+  <div class="listen" id="listen">
+    <h2>基本音節の発音表</h2>
+    <p class="hint">タップすると雪乃の声で発音が流れます。表は横にスクロールできます。</p>
+    <div class="chart-wrap"><table class="chart" id="chart"></table></div>
+    <h2>パッチムの単語</h2>
+    <p class="hint">タップで発音が流れます。</p>
+    <div class="word-grid" id="listen-batchim"></div>
+    <h2>単語</h2>
+    <p class="hint">タップで発音が流れます。</p>
+    <div class="word-grid" id="listen-words"></div>
   </div>
 </main>
 <footer>雪乃と作った学習用アプリ / ハングル読みドリル</footer>
@@ -176,13 +212,24 @@ function next(){
 // キーは問題文字列のUnicodeコードポイント16進を"-"で連結したもの（例: 가→"ac00", 한국→"d55c-ad6d"）
 function audioKey(q){ return [...q].map(ch => ch.codePointAt(0).toString(16)).join("-"); }
 let currentAudio = null;
-function playAudio(){
-  if(!current || typeof AUDIO_DATA === "undefined") return;
-  const src = AUDIO_DATA[audioKey(current.q)];
+function playQ(q, el){
+  if(typeof AUDIO_DATA === "undefined") return;
+  const src = AUDIO_DATA[audioKey(q)];
   if(!src) return;
   if(currentAudio){ currentAudio.pause(); }
+  document.querySelectorAll(".playing").forEach(x => x.classList.remove("playing"));
   currentAudio = new Audio(src);
+  if(el){
+    el.classList.add("playing");
+    const clear = () => el.classList.remove("playing");
+    currentAudio.addEventListener("ended", clear);
+    setTimeout(clear, 2000);
+  }
   currentAudio.play().catch(() => {});
+}
+function playAudio(){
+  if(!current) return;
+  playQ(current.q);
 }
 function render(){
   document.getElementById("q-label").textContent = current.label;
@@ -223,11 +270,68 @@ function answer(btn, opt){
 }
 document.getElementById("next").onclick = next;
 document.getElementById("replay").onclick = playAudio;
+
+// ===== 発音一覧（聞くだけ勉強モード） =====
+let listenBuilt = false;
+function buildListen(){
+  if(listenBuilt) return;
+  listenBuilt = true;
+  // 音節表：行=基本子音14、列=母音10
+  const table = document.getElementById("chart");
+  const head = document.createElement("tr");
+  head.innerHTML = '<th class="row-head"></th>' +
+    MEDIALS_USED.map(v => "<th>" + v + "<small>" + VOWEL_ROMA[v] + "</small></th>").join("");
+  table.appendChild(head);
+  for(const c of BASIC_CONS){
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.className = "row-head";
+    th.innerHTML = c + "<small>" + CONS_ROMA[c] + "</small>";
+    tr.appendChild(th);
+    for(const v of MEDIALS_USED){
+      const syl = compose(c, v, "");
+      const td = document.createElement("td");
+      const btn = document.createElement("button");
+      btn.className = "cell";
+      btn.innerHTML = '<span class="syl">' + syl + '</span><span class="roma">' + syllableRoma(c, v) + "</span>";
+      btn.onclick = () => playQ(syl, btn);
+      td.appendChild(btn);
+      tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  }
+  // 単語リスト（パッチム／単語）
+  const fillWords = (id, items) => {
+    const box = document.getElementById(id);
+    for(const item of items){
+      const btn = document.createElement("button");
+      btn.className = "word-chip";
+      btn.innerHTML = '<span class="w">' + item.q + '</span><span class="r">' + item.a +
+        '</span><span class="m">' + item.sub + "</span>";
+      btn.onclick = () => playQ(item.q, btn);
+      box.appendChild(btn);
+    }
+  };
+  fillWords("listen-batchim", BATCHIM);
+  fillWords("listen-words", WORDS);
+}
+
 document.querySelectorAll(".mode").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll(".mode").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
-    mode = b.dataset.mode; retry = []; refill(); next();
+    if(currentAudio){ currentAudio.pause(); }
+    if(b.dataset.mode === "listen"){
+      buildListen();
+      document.getElementById("stats").style.display = "none";
+      document.getElementById("quiz").style.display = "none";
+      document.getElementById("listen").style.display = "block";
+    } else {
+      document.getElementById("stats").style.display = "flex";
+      document.getElementById("quiz").style.display = "block";
+      document.getElementById("listen").style.display = "none";
+      mode = b.dataset.mode; retry = []; refill(); next();
+    }
   };
 });
 refill(); next();
