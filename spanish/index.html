@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>スペイン語練習</title>
+<style>
+  :root{
+    --bg:#0f1420; --card:#1a2133; --card2:#232c44; --text:#eef1f8; --muted:#9aa6c0;
+    --accent:#7aa2ff; --good:#3ecf8e; --bad:#ff6b81; --border:#2e3a58;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  body{margin:0; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; align-items:center}
+  header{width:100%; max-width:640px; padding:20px 16px 4px}
+  h1{font-size:20px; margin:0 0 4px}
+  .sub{color:var(--muted); font-size:13px}
+  main{width:100%; max-width:640px; padding:12px 16px 32px; flex:1}
+  .stats{display:flex; gap:8px; margin:12px 0}
+  .stat{flex:1; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:8px 10px; text-align:center}
+  .stat b{display:block; font-size:18px}
+  .stat span{font-size:11px; color:var(--muted)}
+  .modes{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap}
+  .mode{flex:1; min-width:70px; padding:10px 4px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card); color:var(--text); font-size:14px; cursor:pointer}
+  .mode.active{background:var(--accent); color:#0b1020; font-weight:700; border-color:var(--accent)}
+  .quiz{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px 18px; text-align:center}
+  .q-label{color:var(--muted); font-size:12px; letter-spacing:.1em}
+  .q-main{font-size:48px; font-weight:700; margin:10px 0 2px; line-height:1.2; word-break:break-word}
+  .q-cat{color:var(--muted); font-size:14px; min-height:20px}
+  .choices{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px}
+  .choice{padding:14px 8px; font-size:18px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); cursor:pointer}
+  .choice:hover{border-color:var(--accent)}
+  .choice.correct{background:var(--good); color:#06251a; font-weight:700; border-color:var(--good)}
+  .choice.wrong{background:var(--bad); color:#2b060d; font-weight:700; border-color:var(--bad)}
+  .choice:disabled{cursor:default; opacity:.92}
+  .feedback{min-height:26px; margin-top:14px; font-size:15px}
+  .next{margin-top:6px; padding:12px 28px; font-size:16px; border:none; border-radius:12px;
+    background:var(--accent); color:#0b1020; font-weight:700; cursor:pointer; display:none}
+  .replay{margin-top:6px; margin-right:8px; padding:12px 20px; font-size:16px; border:1px solid var(--border);
+    border-radius:12px; background:var(--card2); color:var(--text); cursor:pointer; display:none}
+  /* ===== 発音一覧（聞くだけ勉強モード） ===== */
+  .listen{display:none}
+  .listen h2{font-size:16px; margin:18px 0 4px}
+  .listen .hint{color:var(--muted); font-size:12px; margin:0 0 10px}
+  .alpha-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:8px}
+  .cell{padding:9px 0 7px; border-radius:10px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); cursor:pointer; font-family:inherit}
+  .cell .syl{display:block; font-size:24px; font-weight:700; line-height:1.15}
+  .cell .roma{display:block; font-size:10px; color:var(--muted)}
+  .cell:hover{border-color:var(--accent)}
+  .word-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px}
+  .word-chip{padding:10px 12px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card); color:var(--text); cursor:pointer; text-align:left; font-family:inherit}
+  .word-chip .w{display:block; font-size:20px; font-weight:700; line-height:1.2}
+  .word-chip .m{color:var(--muted); font-size:12px}
+  .word-chip:hover{border-color:var(--accent)}
+  .cell.playing,.word-chip.playing{background:var(--accent); border-color:var(--accent); color:#0b1020}
+  .cell.playing .roma,.word-chip.playing .m{color:#0b1020}
+  /* ===== フレーズモード ===== */
+  .phrases{display:none}
+  .phrases h2{font-size:16px; margin:18px 0 4px}
+  .phrases .hint{color:var(--muted); font-size:12px; margin:0 0 10px}
+  .phrase-list{display:flex; flex-direction:column; gap:8px}
+  .phrase-row{padding:12px 14px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card); color:var(--text); cursor:pointer; text-align:left; font-family:inherit}
+  .phrase-row .p{display:block; font-size:20px; font-weight:700; line-height:1.3}
+  .phrase-row .m{color:var(--muted); font-size:13px}
+  .phrase-row:hover{border-color:var(--accent)}
+  .phrase-row.playing{background:var(--accent); border-color:var(--accent); color:#0b1020}
+  .phrase-row.playing .m{color:#0b1020}
+  /* ===== 翻訳モード ===== */
+  .translate{display:none; background:var(--card); border:1px solid var(--border);
+    border-radius:16px; padding:18px}
+  .tr-dir{display:flex; gap:8px; margin-bottom:12px}
+  .tr-dir button{flex:1; padding:10px 6px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); font-size:15px; cursor:pointer; font-family:inherit}
+  .tr-dir button.active{background:var(--accent); color:#0b1020; font-weight:700; border-color:var(--accent)}
+  .tr-input{width:100%; min-height:96px; padding:12px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); font-size:18px; font-family:inherit; resize:vertical}
+  .tr-input:focus{outline:none; border-color:var(--accent)}
+  .tr-go{width:100%; margin-top:10px; padding:13px; border:none; border-radius:12px;
+    background:var(--accent); color:#0b1020; font-size:16px; font-weight:700; cursor:pointer; font-family:inherit}
+  .tr-go:disabled{opacity:.55; cursor:default}
+  .tr-result{margin-top:16px; min-height:30px; font-size:26px; font-weight:700; line-height:1.4;
+    word-break:break-word; white-space:pre-wrap}
+  .tr-result.error{font-size:15px; font-weight:400; color:var(--bad)}
+  .tr-speak{margin-top:12px; padding:12px 20px; font-size:16px; border:1px solid var(--border);
+    border-radius:12px; background:var(--card2); color:var(--text); cursor:pointer; display:none; font-family:inherit}
+  .tr-note{margin-top:16px; color:var(--muted); font-size:12px; line-height:1.6}
+  footer{color:var(--muted); font-size:12px; padding:0 16px 20px; text-align:center}
+  footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🇪🇸 スペイン語練習</h1>
+  <div class="sub">出てきたスペイン語の意味を4択で当てるドリル。間違えた問題はあとでもう一度出ます。答えたあと、雪乃の声で発音が流れます。「発音一覧」ではアルファベットと単語の発音だけ聞いて勉強でき、「フレーズ」ではよく使うスペイン語フレーズを雪乃の声で聞け、「翻訳」では日本語⇔スペイン語の翻訳もできます。</div>
+</header>
+<main>
+  <div class="stats" id="stats">
+    <div class="stat"><b id="st-total">0</b><span>解いた数</span></div>
+    <div class="stat"><b id="st-correct">0</b><span>正解</span></div>
+    <div class="stat"><b id="st-streak">0</b><span>連続正解</span></div>
+    <div class="stat"><b id="st-rate">–</b><span>正答率</span></div>
+  </div>
+  <div class="modes">
+    <button class="mode active" data-mode="quiz">単語クイズ</button>
+    <button class="mode" data-mode="listen">発音一覧</button>
+    <button class="mode" data-mode="phrases">フレーズ</button>
+    <button class="mode" data-mode="translate">翻訳</button>
+  </div>
+  <div class="quiz" id="quiz">
+    <div class="q-label">この単語の意味は？</div>
+    <div class="q-main" id="q-main">hola</div>
+    <div class="q-cat" id="q-cat"></div>
+    <div class="choices" id="choices"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="replay" id="replay">🔊 もう一度聞く</button>
+    <button class="next" id="next">次の問題 →</button>
+  </div>
+  <div class="listen" id="listen">
+    <h2>アルファベット</h2>
+    <p class="hint">タップすると雪乃の声で文字の名前が流れます。</p>
+    <div class="alpha-grid" id="alpha-grid"></div>
+    <div id="listen-words"></div>
+  </div>
+  <div class="phrases" id="phrases">
+    <h2>よく使うフレーズ</h2>
+    <p class="hint">タップすると雪乃の声で発音が流れます。</p>
+    <div class="phrase-list" id="phrase-list"></div>
+  </div>
+  <div class="translate" id="translate">
+    <div class="tr-dir">
+      <button id="tr-ja-es" class="active">日本語 → スペイン語</button>
+      <button id="tr-es-ja">スペイン語 → 日本語</button>
+    </div>
+    <textarea class="tr-input" id="tr-input" placeholder="翻訳したい日本語を入力（Enterで翻訳、Shift+Enterで改行）"></textarea>
+    <button class="tr-go" id="tr-go">翻訳する</button>
+    <div class="tr-result" id="tr-result"></div>
+    <button class="tr-speak" id="tr-speak">🔊 スペイン語を読み上げ</button>
+    <p class="tr-note">※翻訳は無料API（MyMemory）を使っているため、精度には限界があり、1日に翻訳できる量にも上限があります。読み上げは雪乃の声ではなく、お使いの端末の音声です。</p>
+  </div>
+</main>
+<footer>雪乃と作った学習用アプリ / スペイン語練習　<a href="../">🇰🇷 ハングル読み練習はこちら</a></footer>
+
+<script src="audio-data.js"></script>
+<script>
+// ===== データ =====
+const LETTERS = [
+  ["a","a"],["b","be"],["c","ce"],["d","de"],["e","e"],["f","efe"],["g","ge"],["h","hache"],
+  ["i","i"],["j","jota"],["k","ka"],["l","ele"],["m","eme"],["n","ene"],["ñ","eñe"],["o","o"],
+  ["p","pe"],["q","cu"],["r","erre"],["s","ese"],["t","te"],["u","u"],["v","uve"],
+  ["w","uve doble"],["x","equis"],["y","ye"],["z","zeta"]
+];
+const CATEGORIES = [
+  ["あいさつ・基本", [
+    ["hola","こんにちは"],["gracias","ありがとう"],["por favor","お願いします"],["perdón","すみません"],
+    ["sí","はい"],["no","いいえ"],["buenos días","おはよう"],["buenas noches","こんばんは・おやすみ"],
+    ["adiós","さようなら"],["hasta luego","またね"]
+  ]],
+  ["数字", [
+    ["uno","1"],["dos","2"],["tres","3"],["cuatro","4"],["cinco","5"],
+    ["seis","6"],["siete","7"],["ocho","8"],["nueve","9"],["diez","10"]
+  ]],
+  ["食べ物・飲み物", [
+    ["agua","水"],["café","コーヒー"],["cerveza","ビール"],["pan","パン"],["arroz","ご飯・米"],
+    ["carne","肉"],["pescado","魚"],["fruta","果物"],["queso","チーズ"],["vino","ワイン"]
+  ]],
+  ["場所・もの", [
+    ["casa","家"],["calle","通り"],["tienda","店"],["restaurante","レストラン"],["hotel","ホテル"],
+    ["estación","駅"],["aeropuerto","空港"],["baño","トイレ"],["libro","本"],["dinero","お金"]
+  ]],
+  ["動詞", [
+    ["comer","食べる"],["beber","飲む"],["ir","行く"],["venir","来る"],["hablar","話す"],
+    ["escuchar","聞く"],["mirar","見る"],["comprar","買う"],["trabajar","働く"],["dormir","寝る"]
+  ]],
+  ["形容詞・時間", [
+    ["grande","大きい"],["pequeño","小さい"],["bueno","良い"],["malo","悪い"],["caliente","熱い"],
+    ["frío","冷たい"],["hoy","今日"],["mañana","明日・朝"],["ayer","昨日"],["ahora","今"]
+  ]]
+];
+const WORDS = CATEGORIES.flatMap(([cat, items]) => items.map(([w, m]) => ({q:w, a:m, cat:cat})));
+const PHRASES = [
+  ["Hola, ¿qué tal?","やあ、元気？"],
+  ["Muy bien, gracias.","とても元気です、ありがとう"],
+  ["Encantado de conocerte.","はじめまして"],
+  ["Soy de Japón.","日本から来ました"],
+  ["Estoy estudiando español.","スペイン語を勉強しています"],
+  ["Hablo un poco de español.","スペイン語を少し話せます"],
+  ["¿Puedes hablar más despacio, por favor?","もっとゆっくり話してくれますか"],
+  ["No entiendo.","わかりません"],
+  ["¿Qué significa esto?","これはどういう意味ですか"],
+  ["¿Cómo se dice en español?","スペイン語で何と言いますか"],
+  ["¿Cuánto cuesta?","いくらですか"],
+  ["Quiero esto, por favor.","これが欲しいです"],
+  ["¿Puedo pagar con tarjeta?","カードで払えますか"],
+  ["Una bolsa, por favor.","袋をください"],
+  ["La carta, por favor.","メニューをください"],
+  ["¿Qué me recomiendas?","おすすめは何ですか"],
+  ["Sin picante, por favor.","辛くしないでください"],
+  ["Agua, por favor.","水をください"],
+  ["La cuenta, por favor.","お会計をお願いします"],
+  ["Está muy rico.","とてもおいしいです"],
+  ["¿Dónde está el baño?","トイレはどこですか"],
+  ["¿Dónde está la estación?","駅はどこですか"],
+  ["¿Está lejos de aquí?","ここから遠いですか"],
+  ["¿Puedes hacerme una foto?","写真を撮ってくれますか"],
+  ["No pasa nada.","大丈夫です（気にしないで）"],
+  ["Me gusta.","気に入りました・好きです"],
+  ["Un momento, por favor.","ちょっと待ってください"],
+  ["Ayúdame, por favor.","助けてください"],
+  ["Hoy hace buen tiempo.","今日はいい天気ですね"],
+  ["Buen provecho.","いただきます・召し上がれ"],
+  ["Muchas gracias por todo.","いろいろありがとうございました"],
+  ["Hasta mañana.","また明日"],
+  ["Que tengas un buen día.","良い一日を"],
+  ["¿A qué hora abre?","何時に開きますか"],
+  ["Quiero ir al centro.","中心部へ行きたいです"],
+  ["Nos vemos pronto.","またすぐに会いましょう"]
+];
+
+// ===== 状態 =====
+let queue = [];
+let current = null;
+let stats = { total:0, correct:0, streak:0 };
+let retry = []; // 間違えた問題（後で再出題）
+
+function shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function refill(){ queue = shuffle(WORDS); }
+function pickWrongs(item){
+  const all = WORDS.map(p => p.a).filter(a => a !== item.a);
+  return shuffle([...new Set(all)]).slice(0,3);
+}
+function next(){
+  if(retry.length && Math.random() < 0.4){ current = retry.shift(); }
+  else { if(!queue.length) refill(); current = queue.pop(); }
+  render();
+}
+// ===== 発音（雪乃の声） =====
+// キーは文字列のUnicodeコードポイント16進を"-"で連結したもの
+function audioKey(q){ return [...q].map(ch => ch.codePointAt(0).toString(16)).join("-"); }
+let currentAudio = null;
+function playQ(q, el){
+  if(typeof AUDIO_DATA === "undefined") return;
+  const src = AUDIO_DATA[audioKey(q)];
+  if(!src) return;
+  if(currentAudio){ currentAudio.pause(); }
+  document.querySelectorAll(".playing").forEach(x => x.classList.remove("playing"));
+  currentAudio = new Audio(src);
+  if(el){
+    el.classList.add("playing");
+    const clear = () => el.classList.remove("playing");
+    currentAudio.addEventListener("ended", clear);
+    setTimeout(clear, 2000);
+  }
+  currentAudio.play().catch(() => {});
+}
+function playAudio(){
+  if(!current) return;
+  playQ(current.q);
+}
+function render(){
+  document.getElementById("q-main").textContent = current.q;
+  document.getElementById("q-cat").textContent = "カテゴリ：" + current.cat;
+  document.getElementById("feedback").textContent = "";
+  document.getElementById("next").style.display = "none";
+  document.getElementById("replay").style.display = "none";
+  const box = document.getElementById("choices");
+  box.innerHTML = "";
+  const opts = shuffle([current.a, ...pickWrongs(current)]);
+  for(const opt of opts){
+    const b = document.createElement("button");
+    b.className = "choice"; b.textContent = opt;
+    b.onclick = () => answer(b, opt);
+    box.appendChild(b);
+  }
+}
+function answer(btn, opt){
+  const buttons = document.querySelectorAll(".choice");
+  buttons.forEach(b => { b.disabled = true; if(b.textContent === current.a) b.classList.add("correct"); });
+  stats.total++;
+  if(opt === current.a){
+    stats.correct++; stats.streak++;
+    document.getElementById("feedback").textContent = "⭕ 正解！";
+  } else {
+    btn.classList.add("wrong"); stats.streak = 0;
+    document.getElementById("feedback").textContent = "❌ 正解は「" + current.a + "」。あとでもう一度出します。";
+    retry.push(current);
+  }
+  document.getElementById("st-total").textContent = stats.total;
+  document.getElementById("st-correct").textContent = stats.correct;
+  document.getElementById("st-streak").textContent = stats.streak;
+  document.getElementById("st-rate").textContent = stats.total ? Math.round(stats.correct/stats.total*100) + "%" : "–";
+  document.getElementById("next").style.display = "inline-block";
+  document.getElementById("replay").style.display = "inline-block";
+  playAudio();
+}
+document.getElementById("next").onclick = next;
+document.getElementById("replay").onclick = playAudio;
+
+// ===== 発音一覧（聞くだけ勉強モード） =====
+let listenBuilt = false;
+function buildListen(){
+  if(listenBuilt) return;
+  listenBuilt = true;
+  const grid = document.getElementById("alpha-grid");
+  for(const [letter, name] of LETTERS){
+    const btn = document.createElement("button");
+    btn.className = "cell";
+    btn.innerHTML = '<span class="syl">' + letter + '</span><span class="roma">' + name + "</span>";
+    btn.onclick = () => playQ(letter, btn);
+    grid.appendChild(btn);
+  }
+  const box = document.getElementById("listen-words");
+  for(const [cat, items] of CATEGORIES){
+    const h = document.createElement("h2");
+    h.textContent = cat;
+    box.appendChild(h);
+    const hint = document.createElement("p");
+    hint.className = "hint";
+    hint.textContent = "タップで発音が流れます。";
+    box.appendChild(hint);
+    const grid2 = document.createElement("div");
+    grid2.className = "word-grid";
+    for(const [w, m] of items){
+      const btn = document.createElement("button");
+      btn.className = "word-chip";
+      btn.innerHTML = '<span class="w">' + w + '</span><span class="m">' + m + "</span>";
+      btn.onclick = () => playQ(w, btn);
+      grid2.appendChild(btn);
+    }
+    box.appendChild(grid2);
+  }
+}
+
+// ===== フレーズモード =====
+let phrasesBuilt = false;
+function buildPhrases(){
+  if(phrasesBuilt) return;
+  phrasesBuilt = true;
+  const box = document.getElementById("phrase-list");
+  for(const [es, ja] of PHRASES){
+    const btn = document.createElement("button");
+    btn.className = "phrase-row";
+    btn.innerHTML = '<span class="p">' + es + '</span><span class="m">' + ja + "</span>";
+    btn.onclick = () => playQ(es, btn);
+    box.appendChild(btn);
+  }
+}
+
+// ===== 翻訳モード =====
+let trDir = "ja-es"; // "ja-es" | "es-ja"
+let trSpanishText = ""; // 読み上げ対象のスペイン語
+const trInput = document.getElementById("tr-input");
+const trResult = document.getElementById("tr-result");
+const trGo = document.getElementById("tr-go");
+const trSpeak = document.getElementById("tr-speak");
+function setTrDir(dir){
+  if(dir === trDir) return;
+  trDir = dir;
+  document.getElementById("tr-ja-es").classList.toggle("active", dir === "ja-es");
+  document.getElementById("tr-es-ja").classList.toggle("active", dir === "es-ja");
+  trInput.placeholder = dir === "ja-es"
+    ? "翻訳したい日本語を入力（Enterで翻訳、Shift+Enterで改行）"
+    : "Escribe el español que quieres traducir（Enterで翻訳、Shift+Enterで改行）";
+  // 結果が出ていれば、入力と入れ替えて逆方向に使えるようにする
+  if(trResult.textContent && !trResult.classList.contains("error")){
+    trInput.value = trResult.textContent;
+  }
+  trResult.textContent = "";
+  trResult.classList.remove("error");
+  trSpeak.style.display = "none";
+  trSpanishText = "";
+}
+document.getElementById("tr-ja-es").onclick = () => setTrDir("ja-es");
+document.getElementById("tr-es-ja").onclick = () => setTrDir("es-ja");
+function trError(msg){
+  trResult.textContent = msg;
+  trResult.classList.add("error");
+  trSpeak.style.display = "none";
+  trSpanishText = "";
+}
+async function doTranslate(){
+  const q = trInput.value.trim();
+  if(!q){
+    trError("翻訳したい文章を入力してね。");
+    return;
+  }
+  const pair = trDir === "ja-es" ? "ja|es" : "es|ja";
+  trGo.disabled = true;
+  trGo.textContent = "翻訳中…";
+  trResult.classList.remove("error");
+  trResult.textContent = "";
+  trSpeak.style.display = "none";
+  try{
+    const res = await fetch("https://api.mymemory.translated.net/get?q=" +
+      encodeURIComponent(q) + "&langpair=" + pair);
+    const data = await res.json();
+    const text = data && data.responseData ? data.responseData.translatedText : "";
+    const status = String(data && data.responseStatus);
+    if(!text || status !== "200" ||
+       /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID|NO QUERY|PLEASE SELECT/i.test(text)){
+      if(status === "429" || /MYMEMORY WARNING/i.test(text)){
+        trError("今日の無料翻訳の上限に達してしまったみたい。時間をおいて、また試してね。");
+      } else if(/QUERY LENGTH LIMIT/i.test(text)){
+        trError("文章が長すぎて翻訳できなかったよ。短く分けて試してね。");
+      } else {
+        trError("翻訳できなかったよ。少し時間をおいて、もう一度試してね。");
+      }
+      return;
+    }
+    trResult.textContent = text;
+    trSpanishText = trDir === "ja-es" ? text : q;
+    trSpeak.style.display = "inline-block";
+  } catch(e){
+    trError("通信エラーで翻訳できなかったよ。ネット接続を確認して、もう一度試してね。");
+  } finally {
+    trGo.disabled = false;
+    trGo.textContent = "翻訳する";
+  }
+}
+trGo.onclick = doTranslate;
+trInput.addEventListener("keydown", e => {
+  // IME変換中のEnterでは翻訳しない
+  if(e.key === "Enter" && !e.shiftKey && !e.isComposing){
+    e.preventDefault();
+    doTranslate();
+  }
+});
+trSpeak.onclick = () => {
+  if(!trSpanishText || !("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(trSpanishText);
+  u.lang = "es-ES";
+  u.rate = 0.9;
+  const esVoice = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith("es"));
+  if(esVoice) u.voice = esVoice;
+  speechSynthesis.speak(u);
+};
+
+document.querySelectorAll(".mode").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll(".mode").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    if(currentAudio){ currentAudio.pause(); }
+    if("speechSynthesis" in window) speechSynthesis.cancel();
+    const m = b.dataset.mode;
+    document.getElementById("stats").style.display = m === "quiz" ? "flex" : "none";
+    document.getElementById("quiz").style.display = m === "quiz" ? "block" : "none";
+    document.getElementById("listen").style.display = m === "listen" ? "block" : "none";
+    document.getElementById("phrases").style.display = m === "phrases" ? "block" : "none";
+    document.getElementById("translate").style.display = m === "translate" ? "block" : "none";
+    if(m === "listen") buildListen();
+    else if(m === "phrases") buildPhrases();
+  };
+});
+refill(); next();
+</script>
+</body>
+</html>
