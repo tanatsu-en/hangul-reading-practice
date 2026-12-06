@@ -21,7 +21,7 @@
   .stat b{display:block; font-size:18px}
   .stat span{font-size:11px; color:var(--muted)}
   .modes{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap}
-  .mode{flex:1; min-width:70px; padding:10px 6px; border-radius:12px; border:1px solid var(--border);
+  .mode{flex:1; min-width:62px; padding:10px 4px; border-radius:12px; border:1px solid var(--border);
     background:var(--card); color:var(--text); font-size:14px; cursor:pointer}
   .mode.active{background:var(--accent); color:#0b1020; font-weight:700; border-color:var(--accent)}
   .quiz{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px 18px; text-align:center}
@@ -64,13 +64,33 @@
   .word-chip:hover{border-color:var(--accent)}
   .cell.playing,.word-chip.playing{background:var(--accent); border-color:var(--accent); color:#0b1020}
   .cell.playing .roma,.word-chip.playing .r,.word-chip.playing .m{color:#0b1020}
+  /* ===== 翻訳モード ===== */
+  .translate{display:none; background:var(--card); border:1px solid var(--border);
+    border-radius:16px; padding:18px}
+  .tr-dir{display:flex; gap:8px; margin-bottom:12px}
+  .tr-dir button{flex:1; padding:10px 6px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); font-size:15px; cursor:pointer; font-family:inherit}
+  .tr-dir button.active{background:var(--accent); color:#0b1020; font-weight:700; border-color:var(--accent)}
+  .tr-input{width:100%; min-height:96px; padding:12px; border-radius:12px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); font-size:18px; font-family:inherit; resize:vertical}
+  .tr-input:focus{outline:none; border-color:var(--accent)}
+  .tr-go{width:100%; margin-top:10px; padding:13px; border:none; border-radius:12px;
+    background:var(--accent); color:#0b1020; font-size:16px; font-weight:700; cursor:pointer; font-family:inherit}
+  .tr-go:disabled{opacity:.55; cursor:default}
+  .tr-result{margin-top:16px; min-height:30px; font-size:26px; font-weight:700; line-height:1.4;
+    word-break:break-word; white-space:pre-wrap}
+  .tr-result.error{font-size:15px; font-weight:400; color:var(--bad)}
+  .tr-roma{margin-top:4px; color:var(--accent); font-size:15px; word-break:break-word; white-space:pre-wrap}
+  .tr-speak{margin-top:12px; padding:12px 20px; font-size:16px; border:1px solid var(--border);
+    border-radius:12px; background:var(--card2); color:var(--text); cursor:pointer; display:none; font-family:inherit}
+  .tr-note{margin-top:16px; color:var(--muted); font-size:12px; line-height:1.6}
   footer{color:var(--muted); font-size:12px; padding:0 16px 20px; text-align:center}
 </style>
 </head>
 <body>
 <header>
   <h1>🇰🇷 ハングル読み練習</h1>
-  <div class="sub">出てきたハングルの読みを4択で当てるドリル。間違えた問題はあとでもう一度出ます。答えたあと、雪乃の声で発音が流れます。「発音一覧」ではクイズなしで発音だけ聞いて勉強できます。</div>
+  <div class="sub">出てきたハングルの読みを4択で当てるドリル。間違えた問題はあとでもう一度出ます。答えたあと、雪乃の声で発音が流れます。「発音一覧」ではクイズなしで発音だけ聞いて勉強でき、「翻訳」では日本語⇔韓国語の翻訳もできます。</div>
 </header>
 <main>
   <div class="stats" id="stats">
@@ -84,6 +104,7 @@
     <button class="mode" data-mode="batchim">パッチム</button>
     <button class="mode" data-mode="word">単語</button>
     <button class="mode" data-mode="listen">発音一覧</button>
+    <button class="mode" data-mode="translate">翻訳</button>
   </div>
   <div class="quiz" id="quiz">
     <div class="q-label" id="q-label">この音節の読みは？</div>
@@ -104,6 +125,18 @@
     <h2>単語</h2>
     <p class="hint">タップで発音が流れます。</p>
     <div class="word-grid" id="listen-words"></div>
+  </div>
+  <div class="translate" id="translate">
+    <div class="tr-dir">
+      <button id="tr-ja-ko" class="active">日本語 → 韓国語</button>
+      <button id="tr-ko-ja">韓国語 → 日本語</button>
+    </div>
+    <textarea class="tr-input" id="tr-input" placeholder="翻訳したい日本語を入力（Enterで翻訳、Shift+Enterで改行）"></textarea>
+    <button class="tr-go" id="tr-go">翻訳する</button>
+    <div class="tr-result" id="tr-result"></div>
+    <div class="tr-roma" id="tr-roma"></div>
+    <button class="tr-speak" id="tr-speak">🔊 韓国語を読み上げ</button>
+    <p class="tr-note">※翻訳は無料API（MyMemory）を使っているため、精度には限界があり、1日に翻訳できる量にも上限があります。読み上げは雪乃の声ではなく、お使いの端末の音声です。ローマ字は学習用の簡易表記です。</p>
   </div>
 </main>
 <footer>雪乃と作った学習用アプリ / ハングル読みドリル</footer>
@@ -316,21 +349,133 @@ function buildListen(){
   fillWords("listen-words", WORDS);
 }
 
+// ===== 翻訳モード =====
+// ハングル→ローマ字（音節を分解。パッチムは代表音で表記する学習用簡易表記）
+const INI_ROMA = ["g","kk","n","d","tt","r","m","b","pp","s","ss","","j","jj","ch","k","t","p","h"];
+const MED_ROMA = ["a","ae","ya","yae","eo","e","yeo","ye","o","wa","wae","oe","yo","u","wo","we","wi","yu","eu","ui","i"];
+const FIN_ROMA = ["","k","k","k","n","n","n","t","l","k","m","l","l","l","p","l","m","p","p","t","t","ng","t","t","k","t","p","t"];
+function romanize(text){
+  let out = "";
+  for(const ch of text){
+    const code = ch.codePointAt(0);
+    if(code >= 0xAC00 && code <= 0xD7A3){
+      const n = code - 0xAC00;
+      out += INI_ROMA[Math.floor(n / 588)] + MED_ROMA[Math.floor((n % 588) / 28)] + FIN_ROMA[n % 28];
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+let trDir = "ja-ko"; // "ja-ko" | "ko-ja"
+let trKoreanText = ""; // 読み上げ対象の韓国語
+const trInput = document.getElementById("tr-input");
+const trResult = document.getElementById("tr-result");
+const trRoma = document.getElementById("tr-roma");
+const trGo = document.getElementById("tr-go");
+const trSpeak = document.getElementById("tr-speak");
+function setTrDir(dir){
+  if(dir === trDir) return;
+  trDir = dir;
+  document.getElementById("tr-ja-ko").classList.toggle("active", dir === "ja-ko");
+  document.getElementById("tr-ko-ja").classList.toggle("active", dir === "ko-ja");
+  trInput.placeholder = dir === "ja-ko"
+    ? "翻訳したい日本語を入力（Enterで翻訳、Shift+Enterで改行）"
+    : "번역할 한국어를 입력하세요（Enterで翻訳、Shift+Enterで改行）";
+  // 結果が出ていれば、入力と入れ替えて逆方向に使えるようにする
+  if(trResult.textContent && !trResult.classList.contains("error")){
+    trInput.value = trResult.textContent;
+  }
+  trResult.textContent = "";
+  trResult.classList.remove("error");
+  trRoma.textContent = "";
+  trSpeak.style.display = "none";
+  trKoreanText = "";
+}
+document.getElementById("tr-ja-ko").onclick = () => setTrDir("ja-ko");
+document.getElementById("tr-ko-ja").onclick = () => setTrDir("ko-ja");
+function trError(msg){
+  trResult.textContent = msg;
+  trResult.classList.add("error");
+  trRoma.textContent = "";
+  trSpeak.style.display = "none";
+  trKoreanText = "";
+}
+async function doTranslate(){
+  const q = trInput.value.trim();
+  if(!q){
+    trError("翻訳したい文章を入力してね。");
+    return;
+  }
+  const pair = trDir === "ja-ko" ? "ja|ko" : "ko|ja";
+  trGo.disabled = true;
+  trGo.textContent = "翻訳中…";
+  trResult.classList.remove("error");
+  trResult.textContent = "";
+  trRoma.textContent = "";
+  trSpeak.style.display = "none";
+  try{
+    const res = await fetch("https://api.mymemory.translated.net/get?q=" +
+      encodeURIComponent(q) + "&langpair=" + pair);
+    const data = await res.json();
+    const text = data && data.responseData ? data.responseData.translatedText : "";
+    const status = String(data && data.responseStatus);
+    if(!text || status !== "200" ||
+       /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID|NO QUERY|PLEASE SELECT/i.test(text)){
+      if(status === "429" || /MYMEMORY WARNING/i.test(text)){
+        trError("今日の無料翻訳の上限に達してしまったみたい。時間をおいて、また試してね。");
+      } else if(/QUERY LENGTH LIMIT/i.test(text)){
+        trError("文章が長すぎて翻訳できなかったよ。短く分けて試してね。");
+      } else {
+        trError("翻訳できなかったよ。少し時間をおいて、もう一度試してね。");
+      }
+      return;
+    }
+    trResult.textContent = text;
+    trKoreanText = trDir === "ja-ko" ? text : q;
+    trRoma.textContent = "読み：" + romanize(trKoreanText);
+    trSpeak.style.display = "inline-block";
+  } catch(e){
+    trError("通信エラーで翻訳できなかったよ。ネット接続を確認して、もう一度試してね。");
+  } finally {
+    trGo.disabled = false;
+    trGo.textContent = "翻訳する";
+  }
+}
+trGo.onclick = doTranslate;
+trInput.addEventListener("keydown", e => {
+  // IME変換中のEnterでは翻訳しない
+  if(e.key === "Enter" && !e.shiftKey && !e.isComposing){
+    e.preventDefault();
+    doTranslate();
+  }
+});
+trSpeak.onclick = () => {
+  if(!trKoreanText || !("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(trKoreanText);
+  u.lang = "ko-KR";
+  u.rate = 0.9;
+  const koVoice = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith("ko"));
+  if(koVoice) u.voice = koVoice;
+  speechSynthesis.speak(u);
+};
+
 document.querySelectorAll(".mode").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll(".mode").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
     if(currentAudio){ currentAudio.pause(); }
-    if(b.dataset.mode === "listen"){
+    if("speechSynthesis" in window) speechSynthesis.cancel();
+    const m = b.dataset.mode;
+    document.getElementById("stats").style.display = (m === "listen" || m === "translate") ? "none" : "flex";
+    document.getElementById("quiz").style.display = (m === "listen" || m === "translate") ? "none" : "block";
+    document.getElementById("listen").style.display = m === "listen" ? "block" : "none";
+    document.getElementById("translate").style.display = m === "translate" ? "block" : "none";
+    if(m === "listen"){
       buildListen();
-      document.getElementById("stats").style.display = "none";
-      document.getElementById("quiz").style.display = "none";
-      document.getElementById("listen").style.display = "block";
-    } else {
-      document.getElementById("stats").style.display = "flex";
-      document.getElementById("quiz").style.display = "block";
-      document.getElementById("listen").style.display = "none";
-      mode = b.dataset.mode; retry = []; refill(); next();
+    } else if(m !== "translate"){
+      mode = m; retry = []; refill(); next();
     }
   };
 });
